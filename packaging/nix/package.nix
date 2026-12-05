@@ -12,12 +12,10 @@ buildGoModule rec {
     owner = "sakibreza229";
     repo = "otium-pdf-reader";
     rev = "v${version}";
-    # Replace with actual SRI hash on first Nix build
-    hash = lib.fakeHash;
+    hash = "sha256-3KOFeZpblI0apmS2DLFOzeBM5hJo2xfSas8yD4mxvwQ=";
   };
 
-  # Replace with actual Go vendor SRI hash on first Nix build
-  vendorHash = lib.fakeHash;
+  vendorHash = "sha256-CAhbDNqR/2B+eP2f7W250j+xHJcvtiaZX3G+tUAp8wA=";
 
   env.CGO_ENABLED = "1";
 

@@ -1,9 +1,54 @@
 # otium
 
-A minimal, distraction-free PDF viewer for the Kitty terminal.
+[![Release](https://img.shields.io/github/v/tag/sakibreza229/otium-pdf-reader?label=release&style=flat-square)](https://github.com/sakibreza229/otium-pdf-reader/releases)
+[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue?style=flat-square)](LICENSE)
+[![Go](https://img.shields.io/badge/go-1.26%2B-00ADD8?style=flat-square)](go.mod)
+[![Terminal: Kitty](https://img.shields.io/badge/terminal-Kitty-blueviolet?style=flat-square)](https://sw.kovidgoyal.net/kitty/)
+
+A minimal, distraction-free PDF viewer for the **Kitty** terminal.
 Just the page: no menus, no clutter, no extras. Fast, light, and out of your way.
 
+`otium` renders PDF pages directly in your terminal using **MuPDF** (via `go-fitz`) and the **Kitty graphics protocol**, with double-buffered, flicker-free redraws. It supports fit-page and fit-width modes, smooth zooming and panning, margin trimming, color inversion, transparent page backgrounds, an in-viewer help overlay, and automatically remembers your last viewed page per document along with your status bar preference.
+
 ## Install
+
+### Arch Linux
+
+Download the `.pkg.tar.zst` package from the [Releases](https://github.com/sakibreza229/otium-pdf-reader/releases) page and install it with `pacman`:
+
+```sh
+sudo pacman -U otium-pdf-reader-0.1.0-1-x86_64.pkg.tar.zst
+```
+
+Or build locally from [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD):
+
+```sh
+cd packaging/arch
+makepkg -si
+```
+
+### Homebrew
+
+```sh
+brew tap sakibreza229/otium
+brew install otium
+```
+
+### Nix
+
+Build from [packaging/nix/package.nix](packaging/nix/package.nix):
+
+```sh
+# With flakes enabled (no NIX_PATH channel required)
+nix build --impure --expr 'with import (builtins.getFlake "nixpkgs") {}; callPackage ./packaging/nix/package.nix {}'
+
+# Or with a configured <nixpkgs> channel
+nix-build -E 'with import <nixpkgs> {}; callPackage ./packaging/nix/package.nix {}'
+```
+
+### From Source
+
+Requires Go 1.26+ and a C compiler (`gcc`/`clang`) for CGO:
 
 ```sh
 make install
