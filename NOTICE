@@ -1,0 +1,28 @@
+# Copyright & Third-Party Notices
+
+otium — Copyright (C) 2026 Sakib Reza
+Licensed under GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`).
+
+otium statically links or depends on the following third-party software:
+
+- **github.com/gen2brain/go-fitz** (`v1.28.3`)
+  License: GNU Affero General Public License v3.0 (AGPL-3.0)
+  Source: `COPYING` in `github.com/gen2brain/go-fitz@v1.28.3`
+
+- **MuPDF** (`1.28.0`, bundled in `go-fitz`)
+  License: GNU Affero General Public License v3.0 (AGPL-3.0)
+  Note: Statically linked into the `otium` binary via CGO.
+
+- **github.com/ebitengine/purego** (`v0.10.1`, indirect dependency of `go-fitz`)
+  License: Apache License 2.0 (`Apache-2.0`)
+  Source: `LICENSE` in `github.com/ebitengine/purego@v0.10.1`
+
+- **golang.org/x/term** (`v0.48.0`)
+  Copyright 2009 The Go Authors.
+  License: BSD 3-Clause License (`BSD-3-Clause`)
+  Source: `LICENSE` in `golang.org/x/term@v0.48.0`
+
+- **golang.org/x/sys** (`v0.50.0`)
+  Copyright 2009 The Go Authors.
+  License: BSD 3-Clause License (`BSD-3-Clause`)
+  Source: `LICENSE` in `golang.org/x/sys@v0.50.0`
