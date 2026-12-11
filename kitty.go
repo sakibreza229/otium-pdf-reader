@@ -117,6 +117,30 @@ func ExtractRGBACrop(img *image.RGBA, crop image.Rectangle, invert bool) ([]byte
 	return rgba, w, h
 }
 
+// ExtractIndexedCrop converts a white-backed page to a foreground-color alpha
+// mask. Kitty resolves palette index 249 to its current default foreground.
+func ExtractIndexedCrop(img *image.RGBA, crop image.Rectangle) ([]byte, int, int) {
+	r := crop.Intersect(img.Bounds())
+	w, h := r.Dx(), r.Dy()
+	if w <= 0 || h <= 0 {
+		return nil, 0, 0
+	}
+
+	pixels := make([]byte, w*h*2)
+	dst := 0
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		srcRow := img.PixOffset(r.Min.X, y)
+		for x := 0; x < w; x++ {
+			i := srcRow + x*4
+			gray := (299*int(img.Pix[i]) + 587*int(img.Pix[i+1]) + 114*int(img.Pix[i+2])) / 1000
+			pixels[dst] = 249
+			pixels[dst+1] = uint8(255 - gray)
+			dst += 2
+		}
+	}
+	return pixels, w, h
+}
+
 // TransmitKittyRGB stores raw RGB pixels under id using a=t,f=24 (without placing).
 func TransmitKittyRGB(w io.Writer, id int, rgb []byte, width, height int) error {
 	return writeKittyPixels(w, id, rgb, width, height, 24)

@@ -145,3 +145,34 @@ func TestContentBBox(t *testing.T) {
 		t.Fatalf("edge: got %v, want %v", got, edge.Bounds())
 	}
 }
+
+func TestPagePixelFormat(t *testing.T) {
+	cases := []struct {
+		name        string
+		transparent bool
+		colorMode   bool
+		inverted    bool
+		indexed     bool
+		want        int
+	}{
+		{"opaque", false, false, false, true, 24},
+		{"opaque inverted", false, false, true, true, 24},
+		{"theme-aware", true, false, false, true, 16},
+		{"legacy terminal", true, false, false, false, 32},
+		{"manual inversion", true, false, true, true, 32},
+		{"full color", true, true, false, true, 32},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			v := Viewer{
+				term:              &Term{indexedGraphics: tc.indexed},
+				transparent:       tc.transparent,
+				colorTransparency: tc.colorMode,
+				inverted:          tc.inverted,
+			}
+			if got := v.pagePixelFormat(); got != tc.want {
+				t.Fatalf("got format %d, want %d", got, tc.want)
+			}
+		})
+	}
+}

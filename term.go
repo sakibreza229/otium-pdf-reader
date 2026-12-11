@@ -96,6 +96,8 @@ type Term struct {
 	inAltScreen bool
 	restoreOnce sync.Once
 
+	indexedGraphics bool // supports Kitty indexed color formats (f=8 and f=16)
+
 	Cols     int
 	Rows     int
 	WidthPx  int
@@ -209,7 +211,17 @@ func (t *Term) AvailableHeightPx(reservedRows int) int {
 // SupportsKittyGraphics probes the terminal using Kitty graphics query (a=q)
 // followed by a DA1 sentinel (\x1b[c) so unsupported terminals fail fast.
 func (t *Term) SupportsKittyGraphics() bool {
-	os.Stdout.WriteString("\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\\x1b[c")
+	return t.supportsKittyFormat(31, 24, "AAAA")
+}
+
+// SupportsKittyIndexedGraphics checks for indexed color support as specified
+// by the Kitty graphics protocol (query f=8 before using f=16).
+func (t *Term) SupportsKittyIndexedGraphics() bool {
+	return t.supportsKittyFormat(32, 8, "AA==")
+}
+
+func (t *Term) supportsKittyFormat(id, format int, payload string) bool {
+	fmt.Fprintf(os.Stdout, "\x1b_Gi=%d,s=1,v=1,a=q,t=d,f=%d;%s\x1b\\\x1b[c", id, format, payload)
 
 	buf := make([]byte, 0, 256)
 	tmp := make([]byte, 128)
@@ -237,7 +249,7 @@ func (t *Term) SupportsKittyGraphics() bool {
 		}
 	}
 
-	return bytes.Contains(buf, []byte("\x1b_Gi=31;OK"))
+	return bytes.Contains(buf, []byte(fmt.Sprintf("\x1b_Gi=%d;OK\x1b\\", id)))
 }
 
 // queryPixelSizeCSI14 sends CSI 14 t and parses \x1b[4;<height>;<width>t.

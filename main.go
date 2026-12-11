@@ -65,6 +65,8 @@ func run() error {
 		return fmt.Errorf("terminal does not support the Kitty graphics protocol. If you are using Kitty, try updating to a recent version.")
 	}
 
+	t.indexedGraphics = t.SupportsKittyIndexedGraphics()
+
 	if err := t.QuerySize(); err != nil {
 		return err
 	}
