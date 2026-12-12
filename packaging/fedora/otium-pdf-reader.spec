@@ -1,5 +1,5 @@
 Name:           otium-pdf-reader
-Version:        0.1.0
+Version:        1.1.0
 Release:        1%{?dist}
 Summary:        Minimal, distraction-free PDF viewer for the Kitty terminal
 
@@ -41,5 +41,8 @@ install -Dm755 build/otium %{buildroot}%{_bindir}/otium
 %{_bindir}/otium
 
 %changelog
+* Sat Dec 12 2026 Sakib Reza <sakibreza229@gmail.com> - 1.1.0-1
+- Update to 1.1.0 with theme-aware and dark-background transparency
+
 * Sun Dec 06 2026 Sakib Reza <sakibreza229@gmail.com> - 0.1.0-1
 - Initial package for otium 0.1.0

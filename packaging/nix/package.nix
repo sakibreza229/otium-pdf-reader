@@ -2,18 +2,23 @@
   lib,
   buildGoModule,
   fetchFromGitHub,
+  flakeSrc ? null,
 }:
 
 buildGoModule rec {
   pname = "otium-pdf-reader";
-  version = "0.1.0";
+  version = "1.1.0";
 
-  src = fetchFromGitHub {
-    owner = "sakibreza229";
-    repo = "otium-pdf-reader";
-    rev = "v${version}";
-    hash = "sha256-3KOFeZpblI0apmS2DLFOzeBM5hJo2xfSas8yD4mxvwQ=";
-  };
+  src =
+    if flakeSrc != null
+    then flakeSrc
+    else
+      fetchFromGitHub {
+        owner = "sakibreza229";
+        repo = "otium-pdf-reader";
+        rev = "v${version}";
+        hash = lib.fakeHash;
+      };
 
   vendorHash = "sha256-CAhbDNqR/2B+eP2f7W250j+xHJcvtiaZX3G+tUAp8wA=";
 

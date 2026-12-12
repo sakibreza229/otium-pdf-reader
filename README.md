@@ -36,13 +36,17 @@ brew install otium
 
 ### Nix
 
-Build from [packaging/nix/package.nix](packaging/nix/package.nix):
+Run or install directly with flakes:
 
 ```sh
-# With flakes enabled (no NIX_PATH channel required)
-nix build --impure --expr 'with import (builtins.getFlake "nixpkgs") {}; callPackage ./packaging/nix/package.nix {}'
+nix run github:sakibreza229/otium-pdf-reader -- file.pdf
+# or build locally:
+nix build
+```
 
-# Or with a configured <nixpkgs> channel
+Or build from [packaging/nix/package.nix](packaging/nix/package.nix) with a configured `<nixpkgs>` channel:
+
+```sh
 nix-build -E 'with import <nixpkgs> {}; callPackage ./packaging/nix/package.nix {}'
 ```
 

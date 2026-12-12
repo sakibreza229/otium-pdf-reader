@@ -11,7 +11,7 @@ depends=('glibc')
 makedepends=('go' 'gcc')
 optdepends=('kitty: the supported terminal')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('834ad5898fa553645df69371972ef6fa51101d5ea62ef3fe7e1295ad4d4619b8')
+sha256sums=('a226f5dfc377f278c316c2dc3509fe336208d6a431a4f784542f5181ac97e208')
 
 prepare() {
 	cd "$pkgname-$pkgver"

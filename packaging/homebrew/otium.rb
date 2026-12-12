@@ -1,8 +1,8 @@
 class Otium < Formula
   desc "Minimal, distraction-free PDF viewer for the Kitty terminal"
   homepage "https://github.com/sakibreza229/otium-pdf-reader"
-  url "https://github.com/sakibreza229/otium-pdf-reader/archive/refs/tags/v0.1.0.tar.gz"
-  sha256 "7c82897e4fd1b32ba23f26b6840529c4dc4ba2e4aa7c4be16c26f044384d6da0"
+  url "https://github.com/sakibreza229/otium-pdf-reader/archive/refs/tags/v1.1.0.tar.gz"
+  sha256 "a226f5dfc377f278c316c2dc3509fe336208d6a431a4f784542f5181ac97e208"
   license "AGPL-3.0-or-later"
   head "https://github.com/sakibreza229/otium-pdf-reader.git", branch: "main"
 
