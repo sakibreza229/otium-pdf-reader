@@ -7,7 +7,7 @@ REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-PKGVER=0.1.0
+PKGVER=$(sed -n 's/^pkgver=//p' "$REPO_ROOT/packaging/arch/PKGBUILD")
 PKGNAME=otium-pdf-reader
 TARBALL="$TMP_DIR/$PKGNAME-$PKGVER.tar.gz"
 
