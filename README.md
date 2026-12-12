@@ -6,21 +6,27 @@
 [![Terminal: Kitty](https://img.shields.io/badge/terminal-Kitty-blueviolet?style=flat-square)](https://sw.kovidgoyal.net/kitty/)
 
 A minimal, distraction-free PDF viewer for the **Kitty** terminal.
-Just the page: no menus, no clutter, no extras. Fast, light, and out of your way.
+Just the page: no menus, no clutter, no extras.
 
-`otium` renders PDF pages directly in your terminal using **MuPDF** (via `go-fitz`) and the **Kitty graphics protocol**, with double-buffered, flicker-free redraws. It supports fit-page and fit-width modes, smooth zooming and panning, margin trimming, color inversion, transparent page backgrounds, an in-viewer help overlay, and automatically remembers your last viewed page per document along with your status bar preference.
+`otium` renders PDF pages right inside Kitty using MuPDF (`go-fitz`) and the Kitty graphics protocol. It supports fit-page and fit-width modes, zooming, panning, margin trimming, color inversion, transparent backgrounds (for both light and dark PDFs), a help overlay, and remembers your last page and status bar setting per file.
+
+## Dependencies
+
+- **Runtime**: **Kitty** (v0.50.0+ recommended for theme-aware transparency) and `glibc` on Linux. MuPDF is statically linked via `go-fitz`, so no extra PDF libraries are needed at runtime.
+- **Build from source**: **Go 1.26+**, a C compiler (`gcc` or `clang`) for CGO, `make`, and `curl` / `tar` (or `git`).
 
 ## Install
 
 ### Arch Linux
 
-Download the `.pkg.tar.zst` package from the [Releases](https://github.com/sakibreza229/otium-pdf-reader/releases) page and install it with `pacman`:
+AUR registration is currently closed, so `otium` isn't on the AUR yet. Grab the `.pkg.tar.zst` package from the [Releases](https://github.com/sakibreza229/otium-pdf-reader/releases) page and install it with `pacman`:
 
 ```sh
-sudo pacman -U otium-pdf-reader-0.1.0-1-x86_64.pkg.tar.zst
+curl -fsSLO https://github.com/sakibreza229/otium-pdf-reader/releases/download/v1.1.0/otium-pdf-reader-1.1.0-1-x86_64.pkg.tar.zst
+sudo pacman -U otium-pdf-reader-1.1.0-1-x86_64.pkg.tar.zst
 ```
 
-Or build locally from [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD):
+Or build the package yourself from [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD):
 
 ```sh
 cd packaging/arch
@@ -36,7 +42,7 @@ brew install otium
 
 ### Nix
 
-Run or install directly with flakes:
+Run or build directly with flakes:
 
 ```sh
 nix run github:sakibreza229/otium-pdf-reader -- file.pdf
@@ -44,27 +50,41 @@ nix run github:sakibreza229/otium-pdf-reader -- file.pdf
 nix build
 ```
 
-Or build from [packaging/nix/package.nix](packaging/nix/package.nix) with a configured `<nixpkgs>` channel:
+Or with a `<nixpkgs>` channel using [packaging/nix/package.nix](packaging/nix/package.nix):
 
 ```sh
 nix-build -E 'with import <nixpkgs> {}; callPackage ./packaging/nix/package.nix {}'
 ```
 
+### Other Distros
+
+Official packages for **Fedora**, **Debian**, **Gentoo**, and other distros are coming soon. (If you're on Fedora and want to build an RPM yourself in the meantime, there's a spec file in [packaging/fedora/otium-pdf-reader.spec](packaging/fedora/otium-pdf-reader.spec).)
+
 ### From Source
 
-Requires Go 1.26+ and a C compiler (`gcc`/`clang`) for CGO:
+You'll need **Go 1.26+** and a C compiler (`gcc` or `clang`) for CGO.
+
+Download the `v1.1.0` source tarball with `curl`, extract it, and install to `~/.local/bin/otium`:
 
 ```sh
+curl -fsSL https://github.com/sakibreza229/otium-pdf-reader/archive/refs/tags/v1.1.0.tar.gz | tar -xz
+cd otium-pdf-reader-1.1.0
+make install VERSION=1.1.0
+```
+
+Or clone the repo if you want the latest `main`:
+
+```sh
+git clone https://github.com/sakibreza229/otium-pdf-reader.git
+cd otium-pdf-reader
 make install
 ```
 
-Builds a single binary (`otium`) and installs it to `~/.local/bin/otium`.
+Make sure `~/.local/bin` is in your `PATH`.
 
 ## Terminal Support
 
-`otium` is built and tested only for the **Kitty** terminal; other terminals are untested and unsupported. `tmux` and `screen` are not supported because graphics usually do not pass through them. You will see a warning when running outside Kitty or inside `tmux`/`screen`.
-
-Tested with Kitty 0.50.0. A recent Kitty is recommended.
+`otium` is built for **Kitty** only. Other terminals aren't supported, and `tmux` / `screen` don't work cleanly since graphics passthrough gets in the way. Tested on Kitty 0.50.0+.
 
 ## Usage
 
@@ -96,21 +116,7 @@ otium --version
 | `h` | Toggle help overlay |
 | `q` / `Ctrl+C` | Quit |
 
-On Kitty 0.50.0 and newer, `T` uses indexed color with the terminal's default
-foreground and grayscale-derived alpha. It follows light/dark theme changes
-automatically, but converts colored content to monochrome. Use `t` for the
-original full-color transparent mode, or `i` to manually invert the colors.
-Terminals without indexed-color support fall back to the existing RGBA
-transparency behavior (use `i` for contrast on dark backgrounds).
-
-## Manual Test Checklist
-
-- [ ] **Kitty**: open a multi-page PDF, verify crisp rendering, dim bottom status line (`page/total  zoom%`), and clean exit (`q` and `Ctrl+C` restore cursor and leave alternate screen).
-- [ ] **Transparency**: use `T` with a text PDF on light and dark themes, switch themes while viewing, and verify `t` retains original colors. On older Kitty versions, check that `t` and `i` still work together.
-- [ ] **Resize (`SIGWINCH`)**: resize the terminal window while viewing in fit-page and fit-width modes; verify the page re-fits and redraws cleanly without flicker.
-- [ ] **Big PDF (200+ pages)**: open a 200-page PDF, jump with `G` / `g`, and step through pages with `n` / `p` / `Space`.
-- [ ] **Rotated & mixed-size pages**: open a PDF with landscape/rotated pages and mixed page dimensions; verify orientation and aspect ratio are preserved.
-- [ ] **Error cases**: run `otium` on a missing file, a non-PDF/corrupt file, and inside a terminal without Kitty graphics support (e.g. `xterm` or `tmux` without passthrough) and verify a clean error message and non-zero exit code.
+Both `t` and `T` automatically detect light and dark PDF backgrounds. On Kitty 0.50.0+, `T` uses indexed color (`f=16`) mapped to your terminal's foreground color so text adapts live when you switch light/dark themes. Use `t` when you want to keep original page colors, or `i` to invert manually. Older Kitty versions fall back to RGBA transparency (`t`).
 
 ## Author
 
@@ -122,4 +128,4 @@ Sakib Reza
 
 ## Issues
 
-Found a problem? Open an issue at https://github.com/sakibreza229/otium-pdf-reader/issues.
+Found a bug? Open an issue at https://github.com/sakibreza229/otium-pdf-reader/issues.
