@@ -753,14 +753,14 @@ func (v *Viewer) Run() error {
 						return err
 					}
 				case 't':
-					v.transparent = !v.transparent || v.colorTransparency
-					v.colorTransparency = false
+					v.transparent = !v.transparent || !v.colorTransparency
+					v.colorTransparency = v.transparent
 					if err := v.drawCurrent(); err != nil {
 						return err
 					}
 				case 'T':
-					v.transparent = !v.transparent || !v.colorTransparency
-					v.colorTransparency = v.transparent
+					v.transparent = !v.transparent || v.colorTransparency
+					v.colorTransparency = false
 					if err := v.drawCurrent(); err != nil {
 						return err
 					}

@@ -167,3 +167,45 @@ func TestExtractIndexedCrop(t *testing.T) {
 		t.Fatalf("decoded %v, error %v, want %v", decoded, err, want)
 	}
 }
+
+func TestExtractDarkBackgroundTransparency(t *testing.T) {
+	// 3x2 dark-background image: mostly black with one white and one mid-gray pixel.
+	img := image.NewRGBA(image.Rect(0, 0, 3, 2))
+	for y := 0; y < 2; y++ {
+		for x := 0; x < 3; x++ {
+			img.SetRGBA(x, y, color.RGBA{0, 0, 0, 255})
+		}
+	}
+	img.SetRGBA(1, 0, color.RGBA{255, 255, 255, 255})
+	img.SetRGBA(2, 0, color.RGBA{128, 128, 128, 255})
+
+	// Indexed mode (t): black bg -> alpha 0, white -> alpha 255, mid-gray -> (128-20)*255/235 = 117.
+	pix, w, h := ExtractIndexedCrop(img, img.Bounds())
+	wantIdx := []byte{
+		249, 0, 249, 255, 249, 117,
+		249, 0, 249, 0, 249, 0,
+	}
+	if w != 3 || h != 2 || !bytes.Equal(pix, wantIdx) {
+		t.Fatalf("indexed dark bg: got %dx%d %v, want 3x2 %v", w, h, pix, wantIdx)
+	}
+
+	// Full-color RGBA mode (T): black bg -> transparent, white & gray -> opaque.
+	rgba, w, h := ExtractRGBACrop(img, img.Bounds(), false)
+	wantRGBA := []byte{
+		0, 0, 0, 0, 255, 255, 255, 255, 128, 128, 128, 255,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	}
+	if w != 3 || h != 2 || !bytes.Equal(rgba, wantRGBA) {
+		t.Fatalf("rgba dark bg: got %dx%d %v, want 3x2 %v", w, h, rgba, wantRGBA)
+	}
+
+	// Inverted RGBA mode (i + t): black bg stays transparent, white text inverts to black.
+	rgbaInv, _, _ := ExtractRGBACrop(img, img.Bounds(), true)
+	wantInv := []byte{
+		0, 0, 0, 0, 0, 0, 0, 255, 127, 127, 127, 255,
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	}
+	if !bytes.Equal(rgbaInv, wantInv) {
+		t.Fatalf("rgba dark bg inverted: got %v, want %v", rgbaInv, wantInv)
+	}
+}

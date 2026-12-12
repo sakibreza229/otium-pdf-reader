@@ -86,15 +86,15 @@ otium --version
 | `w` | Fit width / fit page |
 | `i` | Invert colors |
 | `m` | Trim margins |
-| `t` | Theme-aware monochrome transparency |
-| `T` | Full-color transparency |
+| `t` | Full-color transparency |
+| `T` | Theme-aware monochrome transparency |
 | `s` | Status line |
 | `h` | Toggle help overlay |
 | `q` / `Ctrl+C` | Quit |
 
-On Kitty 0.50.0 and newer, `t` uses indexed color with the terminal's default
+On Kitty 0.50.0 and newer, `T` uses indexed color with the terminal's default
 foreground and grayscale-derived alpha. It follows light/dark theme changes
-automatically, but converts colored content to monochrome. Use `T` for the
+automatically, but converts colored content to monochrome. Use `t` for the
 original full-color transparent mode, or `i` to manually invert the colors.
 Terminals without indexed-color support fall back to the existing RGBA
 transparency behavior (use `i` for contrast on dark backgrounds).
@@ -102,7 +102,7 @@ transparency behavior (use `i` for contrast on dark backgrounds).
 ## Manual Test Checklist
 
 - [ ] **Kitty**: open a multi-page PDF, verify crisp rendering, dim bottom status line (`page/total  zoom%`), and clean exit (`q` and `Ctrl+C` restore cursor and leave alternate screen).
-- [ ] **Transparency**: use `t` with a text PDF on light and dark themes, switch themes while viewing, and verify `T` retains original colors. On older Kitty versions, check that `t` and `i` still work together.
+- [ ] **Transparency**: use `T` with a text PDF on light and dark themes, switch themes while viewing, and verify `t` retains original colors. On older Kitty versions, check that `t` and `i` still work together.
 - [ ] **Resize (`SIGWINCH`)**: resize the terminal window while viewing in fit-page and fit-width modes; verify the page re-fits and redraws cleanly without flicker.
 - [ ] **Big PDF (200+ pages)**: open a 200-page PDF, jump with `G` / `g`, and step through pages with `n` / `p` / `Space`.
 - [ ] **Rotated & mixed-size pages**: open a PDF with landscape/rotated pages and mixed page dimensions; verify orientation and aspect ratio are preserved.

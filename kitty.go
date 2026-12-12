@@ -64,8 +64,33 @@ func InvertRGB(rgb []byte) {
 	}
 }
 
+// isDarkBackground samples up to a 16x16 grid across r and returns true
+// when strictly more than half of the sampled pixels are dark (gray < 128).
+func isDarkBackground(img *image.RGBA, r image.Rectangle) bool {
+	w, h := r.Dx(), r.Dy()
+	if w <= 0 || h <= 0 {
+		return false
+	}
+	stepX := (w + 15) / 16
+	stepY := (h + 15) / 16
+	dark, total := 0, 0
+	for y := r.Min.Y; y < r.Max.Y; y += stepY {
+		row := img.PixOffset(r.Min.X, y)
+		for x := 0; x < w; x += stepX {
+			i := row + x*4
+			gray := (299*int(img.Pix[i]) + 587*int(img.Pix[i+1]) + 114*int(img.Pix[i+2])) / 1000
+			if gray < 128 {
+				dark++
+			}
+			total++
+		}
+	}
+	return dark > total/2
+}
+
 // ExtractRGBACrop extracts crop into RGBA bytes (4 bytes/pixel) with near-white
-// background pixels made transparent. If invert is true, RGB channels are inverted.
+// (or near-black on dark-background pages) pixels made transparent.
+// If invert is true, RGB channels are inverted.
 func ExtractRGBACrop(img *image.RGBA, crop image.Rectangle, invert bool) ([]byte, int, int) {
 	r := crop.Intersect(img.Bounds())
 	w, h := r.Dx(), r.Dy()
@@ -73,6 +98,7 @@ func ExtractRGBACrop(img *image.RGBA, crop image.Rectangle, invert bool) ([]byte
 		return nil, 0, 0
 	}
 
+	darkBg := isDarkBackground(img, r)
 	rgba := make([]byte, w*h*4)
 	dst := 0
 	for y := r.Min.Y; y < r.Max.Y; y++ {
@@ -81,22 +107,39 @@ func ExtractRGBACrop(img *image.RGBA, crop image.Rectangle, invert bool) ([]byte
 			si := srcRow + x*4
 			cr, cg, cb := img.Pix[si], img.Pix[si+1], img.Pix[si+2]
 
-			minC := cr
-			if cg < minC {
-				minC = cg
-			}
-			if cb < minC {
-				minC = cb
-			}
-
 			var a uint8
-			switch {
-			case minC >= 245:
-				a = 0
-			case minC >= 200:
-				a = uint8(int(245-minC) * 255 / 45)
-			default:
-				a = 255
+			if darkBg {
+				maxC := cr
+				if cg > maxC {
+					maxC = cg
+				}
+				if cb > maxC {
+					maxC = cb
+				}
+				switch {
+				case maxC <= 20:
+					a = 0
+				case maxC <= 60:
+					a = uint8(int(maxC-20) * 255 / 40)
+				default:
+					a = 255
+				}
+			} else {
+				minC := cr
+				if cg < minC {
+					minC = cg
+				}
+				if cb < minC {
+					minC = cb
+				}
+				switch {
+				case minC >= 245:
+					a = 0
+				case minC >= 200:
+					a = uint8(int(245-minC) * 255 / 45)
+				default:
+					a = 255
+				}
 			}
 
 			if invert {
@@ -117,8 +160,9 @@ func ExtractRGBACrop(img *image.RGBA, crop image.Rectangle, invert bool) ([]byte
 	return rgba, w, h
 }
 
-// ExtractIndexedCrop converts a white-backed page to a foreground-color alpha
-// mask. Kitty resolves palette index 249 to its current default foreground.
+// ExtractIndexedCrop converts a page to a foreground-color alpha mask,
+// automatically adapting to light-backed or dark-backed pages.
+// Kitty resolves palette index 249 to its current default foreground.
 func ExtractIndexedCrop(img *image.RGBA, crop image.Rectangle) ([]byte, int, int) {
 	r := crop.Intersect(img.Bounds())
 	w, h := r.Dx(), r.Dy()
@@ -126,6 +170,7 @@ func ExtractIndexedCrop(img *image.RGBA, crop image.Rectangle) ([]byte, int, int
 		return nil, 0, 0
 	}
 
+	darkBg := isDarkBackground(img, r)
 	pixels := make([]byte, w*h*2)
 	dst := 0
 	for y := r.Min.Y; y < r.Max.Y; y++ {
@@ -133,8 +178,16 @@ func ExtractIndexedCrop(img *image.RGBA, crop image.Rectangle) ([]byte, int, int
 		for x := 0; x < w; x++ {
 			i := srcRow + x*4
 			gray := (299*int(img.Pix[i]) + 587*int(img.Pix[i+1]) + 114*int(img.Pix[i+2])) / 1000
+			var alpha uint8
+			if darkBg {
+				if gray > 20 {
+					alpha = uint8((gray - 20) * 255 / 235)
+				}
+			} else {
+				alpha = uint8(255 - gray)
+			}
 			pixels[dst] = 249
-			pixels[dst+1] = uint8(255 - gray)
+			pixels[dst+1] = alpha
 			dst += 2
 		}
 	}
