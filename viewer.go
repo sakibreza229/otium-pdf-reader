@@ -57,20 +57,21 @@ type Viewer struct {
 	panY     int
 	gen      uint64
 	bound    image.Rectangle
-	curImg        *image.RGBA
-	curZoom       float64
-	activeID      int
-	txImg         *image.RGBA
-	txInverted    bool
-	txTransparent bool
-	txTrim        bool
-	showHelp      bool
-	showStatus    bool
-	inverted      bool
-	transparent   bool
-	trim          bool
-	trimBoxes     map[int]image.Rectangle
-	lastEdgeTurn  time.Time
+	curImg            *image.RGBA
+	curZoom           float64
+	activeID          int
+	txImg             *image.RGBA
+	txInverted        bool
+	txFormat          int
+	txTrim            bool
+	showHelp          bool
+	showStatus        bool
+	inverted          bool
+	transparent       bool
+	colorTransparency bool
+	trim              bool
+	trimBoxes         map[int]image.Rectangle
+	lastEdgeTurn      time.Time
 }
 
 const edgeTurnCooldown = 220 * time.Millisecond
@@ -177,6 +178,18 @@ func (v *Viewer) viewBounds() image.Rectangle {
 	return sub
 }
 
+// pagePixelFormat chooses indexed transparency when supported, while retaining
+// the original full-color and manual inversion paths.
+func (v *Viewer) pagePixelFormat() int {
+	if !v.transparent {
+		return 24
+	}
+	if v.term.indexedGraphics && !v.colorTransparency && !v.inverted {
+		return 16
+	}
+	return 32
+}
+
 func (v *Viewer) drawCurrent() error {
 	return v.drawCurrentClearRows(false)
 }
@@ -220,10 +233,11 @@ func (v *Viewer) drawCurrentClearRows(clearTextRows bool) error {
 		row += (availH - cropH) / 2 / cellH
 	}
 
+	format := v.pagePixelFormat()
 	needTransmit := v.activeID == 0 ||
 		v.txImg != v.curImg ||
 		v.txInverted != v.inverted ||
-		v.txTransparent != v.transparent ||
+		v.txFormat != format ||
 		v.txTrim != v.trim
 
 	var oldID int
@@ -234,9 +248,12 @@ func (v *Viewer) drawCurrentClearRows(clearTextRows bool) error {
 		}
 		var pix []byte
 		var tw, th int
-		if v.transparent {
+		switch format {
+		case 16:
+			pix, tw, th = ExtractIndexedCrop(v.curImg, imgB)
+		case 32:
 			pix, tw, th = ExtractRGBACrop(v.curImg, imgB, v.inverted)
-		} else {
+		default:
 			pix, tw, th = ExtractRGBCrop(v.curImg, imgB)
 			if v.inverted && tw > 0 && th > 0 {
 				InvertRGB(pix)
@@ -245,20 +262,14 @@ func (v *Viewer) drawCurrentClearRows(clearTextRows bool) error {
 		if tw <= 0 || th <= 0 {
 			return nil
 		}
-		if v.transparent {
-			if err := TransmitKittyRGBA(os.Stdout, nextID, pix, tw, th); err != nil {
-				return err
-			}
-		} else {
-			if err := TransmitKittyRGB(os.Stdout, nextID, pix, tw, th); err != nil {
-				return err
-			}
+		if err := writeKittyPixels(os.Stdout, nextID, pix, tw, th, format); err != nil {
+			return err
 		}
 		oldID = v.activeID
 		v.activeID = nextID
 		v.txImg = v.curImg
 		v.txInverted = v.inverted
-		v.txTransparent = v.transparent
+		v.txFormat = format
 		v.txTrim = v.trim
 	}
 
@@ -742,7 +753,14 @@ func (v *Viewer) Run() error {
 						return err
 					}
 				case 't':
-					v.transparent = !v.transparent
+					v.transparent = !v.transparent || !v.colorTransparency
+					v.colorTransparency = v.transparent
+					if err := v.drawCurrent(); err != nil {
+						return err
+					}
+				case 'T':
+					v.transparent = !v.transparent || v.colorTransparency
+					v.colorTransparency = false
 					if err := v.drawCurrent(); err != nil {
 						return err
 					}
