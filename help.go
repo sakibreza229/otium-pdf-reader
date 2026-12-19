@@ -3,7 +3,9 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
+	"os"
 	"strings"
 	"unicode/utf8"
 )
@@ -221,4 +223,44 @@ func buildHelpLines(maxWidth int, styled bool) ([]string, int) {
 		blockW = maxWidth
 	}
 	return lines, blockW
+}
+
+func (v *Viewer) drawHelp() {
+	var buf bytes.Buffer
+	buf.WriteString("\x1b[?2026h")
+	_ = DeleteAllImages(&buf)
+	v.activeID = 0
+	for r := 1; r <= v.term.Rows; r++ {
+		fmt.Fprintf(&buf, "\x1b[%d;1H\x1b[2K", r)
+	}
+	v.writeStatus(&buf)
+
+	maxW := v.term.Cols - 2
+	if maxW > 76 {
+		maxW = 76
+	}
+	if maxW < 20 {
+		maxW = v.term.Cols
+	}
+	lines, blockW := buildHelpLines(maxW, true)
+
+	startCol := 1
+	if v.term.Cols > blockW {
+		startCol = 1 + (v.term.Cols-blockW)/2
+	}
+	availRows := v.term.Rows - 1 // keep bottom row for status
+	startRow := 1
+	if availRows > len(lines) {
+		startRow = 1 + (availRows-len(lines))/2
+	}
+
+	for i, line := range lines {
+		row := startRow + i
+		if row > availRows {
+			break
+		}
+		fmt.Fprintf(&buf, "\x1b[%d;%dH%s", row, startCol, line)
+	}
+	buf.WriteString("\x1b[?2026l")
+	_, _ = os.Stdout.Write(buf.Bytes())
 }

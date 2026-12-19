@@ -6,14 +6,11 @@ import (
 	"bytes"
 	"fmt"
 	"image"
-	"io"
 	"math"
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"golang.org/x/sys/unix"
 )
@@ -26,23 +23,6 @@ const (
 	fitCustom
 )
 
-type keyCode int
-
-const (
-	keyRune keyCode = iota
-	keyUp
-	keyDown
-	keyLeft
-	keyRight
-	keyPageUp
-	keyPageDown
-)
-
-type keyEvent struct {
-	code keyCode
-	r    byte
-}
-
 // Viewer holds the document, terminal, and viewport state.
 type Viewer struct {
 	term     *Term
@@ -50,13 +30,13 @@ type Viewer struct {
 	pdfPath  string
 	filename string
 
-	page     int
-	mode     fitMode
-	zoom     float64
-	panX     int
-	panY     int
-	gen      uint64
-	bound    image.Rectangle
+	page              int
+	mode              fitMode
+	zoom              float64
+	panX              int
+	panY              int
+	gen               uint64
+	bound             image.Rectangle
 	curImg            *image.RGBA
 	curZoom           float64
 	activeID          int
@@ -66,6 +46,7 @@ type Viewer struct {
 	txTrim            bool
 	showHelp          bool
 	showStatus        bool
+	statusMsg         string
 	inverted          bool
 	transparent       bool
 	colorTransparency bool
@@ -90,6 +71,9 @@ func NewViewer(t *Term, r *Renderer, path string) (*Viewer, error) {
 		mode:       fitPage,
 		showStatus: loadStatusVisible(),
 		trimBoxes:  make(map[int]image.Rectangle),
+	}
+	if v.page > 0 {
+		v.statusMsg = fmt.Sprintf("resumed at page %d", v.page+1)
 	}
 	if err := v.loadPageBound(); err != nil {
 		return nil, err
@@ -136,7 +120,7 @@ func (v *Viewer) ensureTrimBox() {
 func (v *Viewer) availHeightPx() int {
 	reserved := 0
 	if v.showStatus {
-		reserved = 1
+		reserved = 2 // 1 gap row + 1 status bar row
 	}
 	return v.term.AvailableHeightPx(reserved)
 }
@@ -293,90 +277,6 @@ func (v *Viewer) drawCurrentClearRows(clearTextRows bool) error {
 	return err
 }
 
-func (v *Viewer) writeStatus(w io.Writer) {
-	if v.showHelp {
-		text := "press h or Esc to close help"
-		col := v.term.Cols - utf8.RuneCountInString(text) + 1
-		if col < 1 {
-			col = 1
-		}
-		fmt.Fprintf(w, "\x1b[%d;1H\x1b[2K\x1b[%d;%dH\x1b[2m%s\x1b[22m",
-			v.term.Rows, v.term.Rows, col, text)
-		return
-	}
-	if !v.showStatus {
-		return
-	}
-	pct := int(math.Round(v.zoom * 100))
-	parts := []string{
-		fmt.Sprintf("%d/%d", v.page+1, v.renderer.NumPages()),
-		fmt.Sprintf("%d%%", pct),
-	}
-	if v.inverted {
-		parts = append(parts, "inv")
-	}
-	if v.trim {
-		parts = append(parts, "trim")
-	}
-	parts = append(parts, "press h for help")
-	text := strings.Join(parts, " • ")
-
-	col := v.term.Cols - utf8.RuneCountInString(text) + 1
-	if col < 1 {
-		col = 1
-	}
-	fmt.Fprintf(w, "\x1b[%d;1H\x1b[2K\x1b[%d;%dH\x1b[2m%s\x1b[22m",
-		v.term.Rows, v.term.Rows, col, text)
-}
-
-func (v *Viewer) drawStatus() {
-	var buf bytes.Buffer
-	buf.WriteString("\x1b[?2026h")
-	v.writeStatus(&buf)
-	buf.WriteString("\x1b[?2026l")
-	_, _ = os.Stdout.Write(buf.Bytes())
-}
-
-func (v *Viewer) drawHelp() {
-	var buf bytes.Buffer
-	buf.WriteString("\x1b[?2026h")
-	_ = DeleteAllImages(&buf)
-	v.activeID = 0
-	for r := 1; r <= v.term.Rows; r++ {
-		fmt.Fprintf(&buf, "\x1b[%d;1H\x1b[2K", r)
-	}
-	v.writeStatus(&buf)
-
-	maxW := v.term.Cols - 2
-	if maxW > 76 {
-		maxW = 76
-	}
-	if maxW < 20 {
-		maxW = v.term.Cols
-	}
-	lines, blockW := buildHelpLines(maxW, true)
-
-	startCol := 1
-	if v.term.Cols > blockW {
-		startCol = 1 + (v.term.Cols-blockW)/2
-	}
-	availRows := v.term.Rows - 1 // keep bottom row for status
-	startRow := 1
-	if availRows > len(lines) {
-		startRow = 1 + (availRows-len(lines))/2
-	}
-
-	for i, line := range lines {
-		row := startRow + i
-		if row > availRows {
-			break
-		}
-		fmt.Fprintf(&buf, "\x1b[%d;%dH%s", row, startCol, line)
-	}
-	buf.WriteString("\x1b[?2026l")
-	_, _ = os.Stdout.Write(buf.Bytes())
-}
-
 // ClampPan clamps (panX, panY) so the viewport stays within [0, imgW-viewW] x [0, imgH-viewH].
 func ClampPan(panX, panY, imgW, imgH, viewW, viewH int) (int, int) {
 	maxX := imgW - viewW
@@ -481,73 +381,6 @@ func (v *Viewer) goToPage(page int, toBottom bool) error {
 	return nil
 }
 
-func parseKeys(buf []byte) []keyEvent {
-	var out []keyEvent
-	for i := 0; i < len(buf); i++ {
-		b := buf[i]
-		if b != 0x1b {
-			out = append(out, keyEvent{code: keyRune, r: b})
-			continue
-		}
-		// Escape sequence
-		if i+2 < len(buf) && buf[i+1] == '[' {
-			switch buf[i+2] {
-			case 'A':
-				out = append(out, keyEvent{code: keyUp})
-				i += 2
-				continue
-			case 'B':
-				out = append(out, keyEvent{code: keyDown})
-				i += 2
-				continue
-			case 'C':
-				out = append(out, keyEvent{code: keyRight})
-				i += 2
-				continue
-			case 'D':
-				out = append(out, keyEvent{code: keyLeft})
-				i += 2
-				continue
-			case '5':
-				if i+3 < len(buf) && buf[i+3] == '~' {
-					out = append(out, keyEvent{code: keyPageUp})
-					i += 3
-					continue
-				}
-			case '6':
-				if i+3 < len(buf) && buf[i+3] == '~' {
-					out = append(out, keyEvent{code: keyPageDown})
-					i += 3
-					continue
-				}
-			}
-		}
-		out = append(out, keyEvent{code: keyRune, r: b})
-	}
-	return out
-}
-
-// drainVerticalKeys discards queued Up/Down/j/k events from a wheel burst.
-func drainVerticalKeys(ch chan keyEvent) {
-	n := len(ch)
-	for i := 0; i < n; i++ {
-		select {
-		case ev := <-ch:
-			if ev.code == keyUp || ev.code == keyDown ||
-				(ev.code == keyRune && (ev.r == 'j' || ev.r == 'k')) {
-				continue
-			}
-			// Re-queue non-vertical keys.
-			select {
-			case ch <- ev:
-			default:
-			}
-		default:
-			return
-		}
-	}
-}
-
 // Run starts the input and render event loop.
 func (v *Viewer) Run() error {
 	defer func() {
@@ -580,8 +413,52 @@ func (v *Viewer) Run() error {
 		}
 	}()
 
+	var msgTimer *time.Timer
+	var msgTimerCh <-chan time.Time
+	clearStatusMsg := func() {
+		if v.statusMsg == "" {
+			return
+		}
+		v.statusMsg = ""
+		if msgTimer != nil {
+			msgTimer.Stop()
+			msgTimerCh = nil
+		}
+		if v.showStatus {
+			v.drawStatus()
+		} else {
+			v.clearStatusRow()
+		}
+	}
+	setStatusMsg := func(msg string) {
+		v.statusMsg = msg
+		if msgTimer != nil {
+			msgTimer.Stop()
+		}
+		msgTimer = time.NewTimer(statusMsgTimeout)
+		msgTimerCh = msgTimer.C
+		v.drawStatus()
+	}
+	if v.statusMsg != "" {
+		msgTimer = time.NewTimer(statusMsgTimeout)
+		msgTimerCh = msgTimer.C
+	}
+	defer func() {
+		if msgTimer != nil {
+			msgTimer.Stop()
+		}
+	}()
+
 	for {
 		select {
+		case <-msgTimerCh:
+			msgTimerCh = nil
+			v.statusMsg = ""
+			if v.showStatus {
+				v.drawStatus()
+			} else {
+				v.clearStatusRow()
+			}
 		case err := <-errCh:
 			return err
 		case <-winchCh:
@@ -642,164 +519,13 @@ func (v *Viewer) Run() error {
 				v.renderer.Prefetch(v.page+1, v.zoom)
 			}
 		case ev := <-keyCh:
-			stepX := v.term.WidthPx / 8
-			if stepX < 40 {
-				stepX = 40
+			clearStatusMsg()
+			quit, err := v.handleKey(ev, setStatusMsg)
+			if err != nil {
+				return err
 			}
-			stepY := v.availHeightPx() / 8
-			if stepY < 40 {
-				stepY = 40
-			}
-
-			switch ev.code {
-			case keyPageUp:
-				if v.showHelp {
-					continue
-				}
-				if err := v.goToPage(v.page-1, false); err != nil {
-					return err
-				}
-			case keyPageDown:
-				if v.showHelp {
-					continue
-				}
-				if err := v.goToPage(v.page+1, false); err != nil {
-					return err
-				}
-			case keyUp:
-				if v.showHelp {
-					continue
-				}
-				if err := v.pan(0, -stepY); err != nil {
-					return err
-				}
-			case keyDown:
-				if v.showHelp {
-					continue
-				}
-				if err := v.pan(0, stepY); err != nil {
-					return err
-				}
-			case keyLeft:
-				if v.showHelp {
-					continue
-				}
-				if err := v.pan(-stepX, 0); err != nil {
-					return err
-				}
-			case keyRight:
-				if v.showHelp {
-					continue
-				}
-				if err := v.pan(stepX, 0); err != nil {
-					return err
-				}
-			case keyRune:
-				switch ev.r {
-				case 'q', 3:
-					return nil
-				case 'h':
-					v.showHelp = !v.showHelp
-					if v.showHelp {
-						v.drawHelp()
-					} else {
-						if err := v.drawCurrentClearRows(true); err != nil {
-							return err
-						}
-					}
-					continue
-				case 0x1b:
-					if v.showHelp {
-						v.showHelp = false
-						if err := v.drawCurrentClearRows(true); err != nil {
-							return err
-						}
-					}
-					continue
-				}
-				if v.showHelp {
-					continue
-				}
-				switch ev.r {
-				case '+', '=':
-					v.setZoom(v.zoom * 1.2)
-				case '-':
-					v.setZoom(v.zoom / 1.2)
-				case '0':
-					v.mode = fitPage
-					v.panX, v.panY = 0, 0
-					v.recomputeFitZoom()
-					v.requestRender()
-				case 'w':
-					if v.mode == fitWidth {
-						v.mode = fitPage
-					} else {
-						v.mode = fitWidth
-					}
-					v.panX, v.panY = 0, 0
-					v.recomputeFitZoom()
-					v.requestRender()
-				case 'j':
-					if err := v.pan(0, stepY); err != nil {
-						return err
-					}
-				case 'k':
-					if err := v.pan(0, -stepY); err != nil {
-						return err
-					}
-				case 'i':
-					v.inverted = !v.inverted
-					if err := v.drawCurrent(); err != nil {
-						return err
-					}
-				case 't':
-					v.transparent = !v.transparent || !v.colorTransparency
-					v.colorTransparency = v.transparent
-					if err := v.drawCurrent(); err != nil {
-						return err
-					}
-				case 'T':
-					v.transparent = !v.transparent || v.colorTransparency
-					v.colorTransparency = false
-					if err := v.drawCurrent(); err != nil {
-						return err
-					}
-				case 'm':
-					v.trim = !v.trim
-					if v.trim {
-						v.ensureTrimBox()
-					}
-					v.panX, v.panY = 0, 0
-					v.recomputeFitZoom()
-					v.requestRender()
-				case 's':
-					v.showStatus = !v.showStatus
-					saveStatusVisible(v.showStatus)
-					if v.mode == fitCustom {
-						if err := v.drawCurrent(); err != nil {
-							return err
-						}
-					} else {
-						v.recomputeFitZoom()
-						v.requestRender()
-					}
-				case 'n', ' ':
-					if err := v.goToPage(v.page+1, false); err != nil {
-						return err
-					}
-				case 'p':
-					if err := v.goToPage(v.page-1, false); err != nil {
-						return err
-					}
-				case 'g':
-					if err := v.goToPage(0, false); err != nil {
-						return err
-					}
-				case 'G':
-					if err := v.goToPage(v.renderer.NumPages()-1, false); err != nil {
-						return err
-					}
-				}
+			if quit {
+				return nil
 			}
 		}
 	}

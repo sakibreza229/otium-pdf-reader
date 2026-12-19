@@ -58,20 +58,6 @@ func TestClampPan(t *testing.T) {
 	}
 }
 
-func TestParseKeys(t *testing.T) {
-	in := []byte("j\x1b[A\x1b[B\x1b[C\x1b[D\x1b[5~\x1b[6~q")
-	evs := parseKeys(in)
-	want := []keyCode{keyRune, keyUp, keyDown, keyRight, keyLeft, keyPageUp, keyPageDown, keyRune}
-	if len(evs) != len(want) {
-		t.Fatalf("got %d events, want %d", len(evs), len(want))
-	}
-	for i, w := range want {
-		if evs[i].code != w {
-			t.Fatalf("event %d: got %v, want %v", i, evs[i].code, w)
-		}
-	}
-}
-
 func TestCanEdgeTurn(t *testing.T) {
 	cooldown := 220 * time.Millisecond
 	t0 := time.Now()
@@ -87,23 +73,6 @@ func TestCanEdgeTurn(t *testing.T) {
 	}
 	if !canEdgeTurn(t0, t0.Add(220*time.Millisecond), cooldown) {
 		t.Fatal("expected edge turn at 220ms to be allowed")
-	}
-}
-
-func TestDrainVerticalKeys(t *testing.T) {
-	ch := make(chan keyEvent, 8)
-	ch <- keyEvent{code: keyDown}
-	ch <- keyEvent{code: keyRune, r: 'j'}
-	ch <- keyEvent{code: keyRune, r: 'q'}
-	ch <- keyEvent{code: keyUp}
-
-	drainVerticalKeys(ch)
-	if len(ch) != 1 {
-		t.Fatalf("got %d remaining keys, want 1", len(ch))
-	}
-	ev := <-ch
-	if ev.code != keyRune || ev.r != 'q' {
-		t.Fatalf("got %+v, want 'q'", ev)
 	}
 }
 
@@ -174,5 +143,18 @@ func TestPagePixelFormat(t *testing.T) {
 				t.Fatalf("got format %d, want %d", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestViewerAvailHeightPxGap(t *testing.T) {
+	term := &Term{Rows: 40, HeightPx: 800}
+	v := Viewer{term: term, showStatus: false}
+	if got := v.availHeightPx(); got != 800 {
+		t.Fatalf("status hidden: got %d, want 800", got)
+	}
+	v.showStatus = true
+	// 2 reserved rows (1 gap + 1 status bar) * 20px = 40px -> 760px.
+	if got := v.availHeightPx(); got != 760 {
+		t.Fatalf("status visible: got %d, want 760", got)
 	}
 }
