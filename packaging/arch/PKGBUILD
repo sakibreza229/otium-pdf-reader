@@ -1,6 +1,6 @@
 # Maintainer: Sakib Reza <sakibreza229@gmail.com>
 pkgname=otium-pdf-reader
-pkgver=2.1.0
+pkgver=2.2.0
 pkgrel=1
 pkgdesc='A minimal, distraction-free PDF viewer for the Kitty terminal'
 arch=('x86_64')

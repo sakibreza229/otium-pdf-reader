@@ -139,7 +139,16 @@ func (v *Viewer) writeStatus(w io.Writer) {
 	}
 	left, rightCol := formatStatusLine(leftLabel, right, v.term.Cols, isMsg)
 
-	fmt.Fprintf(w, "\x1b[%d;1H\x1b[2K", v.term.Rows)
+	fmt.Fprintf(w, "\x1b[%d;1H", v.term.Rows)
+	if !v.transparent {
+		fmt.Fprintf(w, "\x1b[48;5;18;97m%s\x1b[%d;1H", strings.Repeat(" ", v.term.Cols), v.term.Rows)
+		if left != "" {
+			fmt.Fprintf(w, "%s", left)
+		}
+		fmt.Fprintf(w, "\x1b[%d;%dH%s\x1b[0m", v.term.Rows, rightCol, right)
+		return
+	}
+	fmt.Fprint(w, "\x1b[2K")
 	if left != "" {
 		fmt.Fprintf(w, "\x1b[%d;1H\x1b[2m%s\x1b[22m", v.term.Rows, left)
 	}

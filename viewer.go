@@ -47,6 +47,10 @@ type Viewer struct {
 	showHelp          bool
 	showStatus        bool
 	statusMsg         string
+	petEnabled        bool
+	petFrame          int
+	petTransmitted    bool
+	petFrames         [2][]byte
 	inverted          bool
 	transparent       bool
 	colorTransparency bool
@@ -274,6 +278,9 @@ func (v *Viewer) drawCurrentClearRows(clearTextRows bool) error {
 	v.writeStatus(&buf)
 	buf.WriteString("\x1b[?2026l")
 	_, err := os.Stdout.Write(buf.Bytes())
+	if err == nil && v.petEnabled {
+		v.drawPet()
+	}
 	return err
 }
 
@@ -449,8 +456,16 @@ func (v *Viewer) Run() error {
 		}
 	}()
 
+	petTicker := time.NewTicker(petFramePeriod)
+	defer petTicker.Stop()
+
 	for {
 		select {
+		case <-petTicker.C:
+			if v.petEnabled && !v.showHelp {
+				v.petFrame = 1 - v.petFrame
+				v.drawPet()
+			}
 		case <-msgTimerCh:
 			msgTimerCh = nil
 			v.statusMsg = ""

@@ -228,6 +228,15 @@ func (v *Viewer) handleKey(ev keyEvent, setStatusMsg func(string)) (quit bool, e
 			}
 			v.recomputeFitZoom()
 			v.requestRender()
+		case 'o':
+			v.petEnabled = !v.petEnabled
+			if v.petEnabled {
+				v.drawPet()
+				setStatusMsg("neko on")
+			} else {
+				v.clearPet()
+				setStatusMsg("neko off")
+			}
 		case 'n', ' ':
 			return false, v.goToPage(v.page+1, false)
 		case 'p':

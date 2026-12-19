@@ -52,6 +52,7 @@ var helpGroups = []helpGroup{
 			{"t", "full-color transparency"},
 			{"T", "theme-aware transparency"},
 			{"s", "status line"},
+			{"o", "toggle sleeping neko"},
 		},
 	},
 	{
@@ -230,6 +231,7 @@ func (v *Viewer) drawHelp() {
 	buf.WriteString("\x1b[?2026h")
 	_ = DeleteAllImages(&buf)
 	v.activeID = 0
+	v.petTransmitted = false
 	for r := 1; r <= v.term.Rows; r++ {
 		fmt.Fprintf(&buf, "\x1b[%d;1H\x1b[2K", r)
 	}
