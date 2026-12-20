@@ -157,4 +157,15 @@ func TestViewerAvailHeightPxGap(t *testing.T) {
 	if got := v.availHeightPx(); got != 760 {
 		t.Fatalf("status visible: got %d, want 760", got)
 	}
+
+	v.showStatus = false
+	v.cmdMode = true
+	if got := v.availHeightPx(); got != 760 {
+		t.Fatalf("cmdMode visible: got %d, want 760", got)
+	}
+	v.cmdMode = false
+	v.statusErr = true
+	if got := v.availHeightPx(); got != 760 {
+		t.Fatalf("statusErr visible: got %d, want 760", got)
+	}
 }

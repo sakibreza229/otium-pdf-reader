@@ -1,5 +1,5 @@
 Name:           otium-pdf-reader
-Version:        2.2.0
+Version:        3.1.2
 Release:        1%{?dist}
 Summary:        Minimal, distraction-free PDF viewer for the Kitty terminal
 
@@ -41,6 +41,12 @@ install -Dm755 build/otium %{buildroot}%{_bindir}/otium
 %{_bindir}/otium
 
 %changelog
+* Sun Dec 20 2026 Sakib Reza <sakibreza229@gmail.com> - 3.1.2-1
+- Update to 3.1.2 with mouse wheel, > command prompt, commands overlay, and neko presets
+
+* Sun Dec 20 2026 Sakib Reza <sakibreza229@gmail.com> - 2.3.0-1
+- Update to 2.3.0 with OSC 22 pointer shape and terminal/status bar fixes
+
 * Sat Dec 19 2026 Sakib Reza <sakibreza229@gmail.com> - 2.2.0-1
 - Update to 2.2.0 with highlighted status bar and sleeping neko overlay
 

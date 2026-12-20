@@ -7,7 +7,7 @@
 
 buildGoModule rec {
   pname = "otium-pdf-reader";
-  version = "2.2.0";
+  version = "3.1.2";
 
   src =
     if flakeSrc != null

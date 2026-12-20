@@ -16,6 +16,7 @@ import (
 
 const (
 	statusMsgTimeout   = 3 * time.Second
+	statusErrTimeout   = 2 * time.Second
 	statusLeftMaxWidth = 48
 )
 
@@ -111,9 +112,16 @@ func formatStatusRight(page, total int, mode fitMode, zoom float64, inverted, tr
 	return strings.Join(parts, " • ")
 }
 
+func (v *Viewer) statusVisible() bool {
+	return v.showStatus || v.cmdMode || v.statusErr
+}
+
 func (v *Viewer) writeStatus(w io.Writer) {
-	if v.showHelp {
+	if v.showHelp || v.showCmds {
 		text := "press h or Esc to close help"
+		if v.showCmds {
+			text = "press c or Esc to close commands"
+		}
 		col := v.term.Cols - utf8.RuneCountInString(text) + 1
 		if col < 1 {
 			col = 1
@@ -122,20 +130,19 @@ func (v *Viewer) writeStatus(w io.Writer) {
 			v.term.Rows, v.term.Rows, col, text)
 		return
 	}
-	if !v.showStatus {
-		if v.statusMsg != "" {
-			left := truncateEllipsis(v.statusMsg, v.term.Cols)
-			fmt.Fprintf(w, "\x1b[%d;1H\x1b[2K\x1b[%d;1H\x1b[2m%s\x1b[22m",
-				v.term.Rows, v.term.Rows, left)
-		}
+	if !v.statusVisible() {
 		return
 	}
 	mono := v.transparent && v.pagePixelFormat() == 16
 	right := formatStatusRight(v.page, v.renderer.NumPages(), v.mode, v.zoom, v.inverted, v.transparent, mono, v.trim)
 	leftLabel := v.filename
-	isMsg := v.statusMsg != ""
-	if isMsg {
+	isMsg := false
+	if v.cmdMode {
+		leftLabel = "> " + v.cmdBuf + "_"
+		isMsg = true
+	} else if v.statusMsg != "" {
 		leftLabel = v.statusMsg
+		isMsg = true
 	}
 	left, rightCol := formatStatusLine(leftLabel, right, v.term.Cols, isMsg)
 

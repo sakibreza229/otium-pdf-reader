@@ -50,3 +50,19 @@ func TestBuildHelpLinesNarrowWrap(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildCmdLines(t *testing.T) {
+	lines, blockW := buildCmdLines(80, false)
+	if blockW <= 0 || blockW > 80 {
+		t.Fatalf("unexpected blockW=%d", blockW)
+	}
+	if lines[0] != appName+" commands" {
+		t.Fatalf("title=%q, want %q", lines[0], appName+" commands")
+	}
+	joined := strings.Join(lines, "\n")
+	for _, want := range []string{"size fit", "size normal", "mode invert", "mode transparent", "neko", "status", "quit"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("missing %q in commands overlay", want)
+		}
+	}
+}

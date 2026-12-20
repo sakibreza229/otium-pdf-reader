@@ -131,8 +131,8 @@ func OpenTerm() (*Term, error) {
 		origState: origState,
 	}
 
-	// Enter alternate screen and hide cursor.
-	os.Stdout.WriteString("\x1b[?1049h\x1b[?25l")
+	// Enter alternate screen, hide text cursor, use default arrow pointer, and enable SGR mouse wheel.
+	os.Stdout.WriteString("\x1b[?1049h\x1b[?25l\x1b]22;default\x1b\\\x1b[?1000h\x1b[?1006h")
 	t.inAltScreen = true
 
 	return t, nil
@@ -142,8 +142,8 @@ func OpenTerm() (*Term, error) {
 func (t *Term) Restore() {
 	t.restoreOnce.Do(func() {
 		if t.inAltScreen {
-			// Delete any Kitty images, show cursor, leave alternate screen.
-			os.Stdout.WriteString("\x1b_Ga=d,d=A\x1b\\\x1b[?25h\x1b[?1049l")
+			// Disable mouse tracking, delete any Kitty images, reset pointer shape, show cursor, leave alternate screen.
+			os.Stdout.WriteString("\x1b[?1006l\x1b[?1000l\x1b_Ga=d,d=A\x1b\\\x1b]22;\x1b\\\x1b[?25h\x1b[?1049l")
 			t.inAltScreen = false
 		}
 		if t.origState != nil {

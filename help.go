@@ -53,11 +53,14 @@ var helpGroups = []helpGroup{
 			{"T", "theme-aware transparency"},
 			{"s", "status line"},
 			{"o", "toggle sleeping neko"},
+			{"O", "cycle neko preset"},
 		},
 	},
 	{
 		title: "Other",
 		items: []helpItem{
+			{">", "command prompt"},
+			{"c", "commands list"},
 			{"h  Esc", "close this help"},
 			{"q  Ctrl+C", "quit"},
 		},
@@ -75,9 +78,49 @@ var helpFooter = []string{
 	appName + " " + version,
 }
 
-func maxHelpKeyWidth() int {
+var cmdGroups = []helpGroup{
+	{
+		title: "Commands",
+		items: []helpItem{
+			{"<page>", "jump to page number"},
+			{"first", "first page"},
+			{"last", "last page"},
+			{"neko", "toggle sleeping neko"},
+			{"neko wake", "wake neko until last page is read"},
+			{"neko sleep", "put neko back to sleep"},
+			{"neko change", "cycle neko preset (cat/dog/vaporwave)"},
+			{"status", "toggle status line"},
+			{"cmds  c", "show this commands list"},
+			{"help  h", "show help"},
+			{"quit  q", "quit"},
+		},
+	},
+	{
+		title: "Size (size <mode>)",
+		items: []helpItem{
+			{"size fit", "fit page"},
+			{"size width", "fit width"},
+			{"size normal", "reset zoom to 100%"},
+		},
+	},
+	{
+		title: "Mode (mode <mode>)",
+		items: []helpItem{
+			{"mode invert", "invert colors (alias: inv)"},
+			{"mode transparent", "full-color transparency (alias: trans)"},
+			{"mode mono", "theme-aware monochrome transparency"},
+			{"mode trim", "trim margins"},
+		},
+	},
+}
+
+var cmdIntro = []string{
+	"Press > to open the command prompt, type a command, and press Enter.",
+}
+
+func maxGroupKeyWidth(groups []helpGroup) int {
 	w := 0
-	for _, g := range helpGroups {
+	for _, g := range groups {
 		for _, it := range g.items {
 			if n := utf8.RuneCountInString(it.keys); n > w {
 				w = n
@@ -85,6 +128,10 @@ func maxHelpKeyWidth() int {
 		}
 	}
 	return w
+}
+
+func maxHelpKeyWidth() int {
+	return maxGroupKeyWidth(helpGroups)
 }
 
 // wrapText wraps s on word boundaries to fit within width runes.
@@ -143,13 +190,19 @@ func truncateRunes(s string, max int) string {
 	return string([]rune(s)[:max])
 }
 
-// buildHelpLines formats the help screen for maxWidth columns.
-// Returns the formatted lines and the widest visible line width (in runes).
 func buildHelpLines(maxWidth int, styled bool) ([]string, int) {
+	return buildOverlayLines(appName, helpIntro, helpGroups, helpFooter, maxWidth, styled)
+}
+
+func buildCmdLines(maxWidth int, styled bool) ([]string, int) {
+	return buildOverlayLines(appName+" commands", cmdIntro, cmdGroups, nil, maxWidth, styled)
+}
+
+func buildOverlayLines(title string, intro []string, groups []helpGroup, footer []string, maxWidth int, styled bool) ([]string, int) {
 	if maxWidth < 20 {
 		maxWidth = 20
 	}
-	keyW := maxHelpKeyWidth()
+	keyW := maxGroupKeyWidth(groups)
 	var lines []string
 	blockW := 0
 
@@ -173,11 +226,11 @@ func buildHelpLines(maxWidth int, styled bool) ([]string, int) {
 	}
 
 	// Title
-	trackWidth(appName)
-	lines = append(lines, bold(appName))
+	trackWidth(title)
+	lines = append(lines, bold(title))
 
 	// Intro
-	for _, p := range helpIntro {
+	for _, p := range intro {
 		for _, wl := range wrapText(p, maxWidth) {
 			trackWidth(wl)
 			lines = append(lines, dim(wl))
@@ -185,7 +238,7 @@ func buildHelpLines(maxWidth int, styled bool) ([]string, int) {
 	}
 
 	// Groups
-	for _, g := range helpGroups {
+	for _, g := range groups {
 		lines = append(lines, "")
 		trackWidth(g.title)
 		lines = append(lines, dim(g.title))
@@ -209,14 +262,16 @@ func buildHelpLines(maxWidth int, styled bool) ([]string, int) {
 	}
 
 	// Footer
-	lines = append(lines, "")
-	for _, f := range helpFooter {
-		if f == "" {
-			continue
-		}
-		for _, wl := range wrapText(f, maxWidth) {
-			trackWidth(wl)
-			lines = append(lines, dim(wl))
+	if len(footer) > 0 {
+		lines = append(lines, "")
+		for _, f := range footer {
+			if f == "" {
+				continue
+			}
+			for _, wl := range wrapText(f, maxWidth) {
+				trackWidth(wl)
+				lines = append(lines, dim(wl))
+			}
 		}
 	}
 
@@ -227,6 +282,14 @@ func buildHelpLines(maxWidth int, styled bool) ([]string, int) {
 }
 
 func (v *Viewer) drawHelp() {
+	v.drawOverlay(buildHelpLines)
+}
+
+func (v *Viewer) drawCmds() {
+	v.drawOverlay(buildCmdLines)
+}
+
+func (v *Viewer) drawOverlay(build func(int, bool) ([]string, int)) {
 	var buf bytes.Buffer
 	buf.WriteString("\x1b[?2026h")
 	_ = DeleteAllImages(&buf)
@@ -244,7 +307,7 @@ func (v *Viewer) drawHelp() {
 	if maxW < 20 {
 		maxW = v.term.Cols
 	}
-	lines, blockW := buildHelpLines(maxW, true)
+	lines, blockW := build(maxW, true)
 
 	startCol := 1
 	if v.term.Cols > blockW {

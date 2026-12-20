@@ -22,8 +22,8 @@ Just the page: no menus, no clutter, no extras.
 AUR registration is currently closed, so `otium` isn't on the AUR yet. Grab the `.pkg.tar.zst` package from the [Releases](https://github.com/sakibreza229/otium-pdf-reader/releases) page and install it with `pacman`:
 
 ```sh
-curl -fsSLO https://github.com/sakibreza229/otium-pdf-reader/releases/download/v2.2.0/otium-pdf-reader-2.2.0-1-x86_64.pkg.tar.zst
-sudo pacman -U otium-pdf-reader-2.2.0-1-x86_64.pkg.tar.zst
+curl -fsSLO https://github.com/sakibreza229/otium-pdf-reader/releases/download/v3.1.2/otium-pdf-reader-3.1.2-1-x86_64.pkg.tar.zst
+sudo pacman -U otium-pdf-reader-3.1.2-1-x86_64.pkg.tar.zst
 ```
 
 Or build the package yourself from [packaging/arch/PKGBUILD](packaging/arch/PKGBUILD):
@@ -64,12 +64,12 @@ Official packages for **Fedora**, **Debian**, **Gentoo**, and other distros are 
 
 You'll need **Go 1.26+** and a C compiler (`gcc` or `clang`) for CGO.
 
-Download the `v2.2.0` source tarball with `curl`, extract it, and install to `~/.local/bin/otium`:
+Download the `v3.1.2` source tarball with `curl`, extract it, and install to `~/.local/bin/otium`:
 
 ```sh
-curl -fsSL https://github.com/sakibreza229/otium-pdf-reader/archive/refs/tags/v2.2.0.tar.gz | tar -xz
-cd otium-pdf-reader-2.2.0
-make install VERSION=2.2.0
+curl -fsSL https://github.com/sakibreza229/otium-pdf-reader/archive/refs/tags/v3.1.2.tar.gz | tar -xz
+cd otium-pdf-reader-3.1.2
+make install VERSION=3.1.2
 ```
 
 Or clone the repo if you want the latest `main`:
@@ -92,6 +92,27 @@ Make sure `~/.local/bin` is in your `PATH`.
 otium file.pdf
 otium --help
 otium --version
+```
+
+## Desktop Entry (Optional)
+
+`otium` doesn't ship a `.desktop` file, but if you want it to show up in **"Open With..."** menus for PDFs in file managers on Linux, create `~/.local/share/applications/otium.desktop`:
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=otium
+Comment=Minimal PDF viewer for Kitty
+Exec=kitty -- otium %f
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;
+```
+
+Then refresh the desktop database:
+
+```sh
+update-desktop-database ~/.local/share/applications
 ```
 
 ## Keys

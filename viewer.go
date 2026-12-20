@@ -45,12 +45,20 @@ type Viewer struct {
 	txFormat          int
 	txTrim            bool
 	showHelp          bool
+	showCmds          bool
 	showStatus        bool
 	statusMsg         string
+	statusErr         bool
+	cmdMode           bool
+	cmdBuf            string
 	petEnabled        bool
-	petFrame          int
+	petAwake          bool
+	petSkin           int
+	petState          petState
+	petTicks          int
+	petLastID         int
 	petTransmitted    bool
-	petFrames         [2][]byte
+	petFrames         [petFrameCount][]byte
 	inverted          bool
 	transparent       bool
 	colorTransparency bool
@@ -123,10 +131,20 @@ func (v *Viewer) ensureTrimBox() {
 
 func (v *Viewer) availHeightPx() int {
 	reserved := 0
-	if v.showStatus {
+	if v.statusVisible() {
 		reserved = 2 // 1 gap row + 1 status bar row
 	}
 	return v.term.AvailableHeightPx(reserved)
+}
+
+func (v *Viewer) redrawForStatusChange() error {
+	if v.mode == fitPage {
+		v.recomputeFitZoom()
+		v.requestRender()
+		v.drawStatus()
+		return nil
+	}
+	return v.drawCurrent()
 }
 
 func (v *Viewer) recomputeFitZoom() {
@@ -279,6 +297,9 @@ func (v *Viewer) drawCurrentClearRows(clearTextRows bool) error {
 	buf.WriteString("\x1b[?2026l")
 	_, err := os.Stdout.Write(buf.Bytes())
 	if err == nil && v.petEnabled {
+		if v.petAwake && v.atBottomOfLastPage(cropH, imgH) {
+			v.petAwake = false
+		}
 		v.drawPet()
 	}
 	return err
@@ -426,25 +447,40 @@ func (v *Viewer) Run() error {
 		if v.statusMsg == "" {
 			return
 		}
+		wasErr := v.statusErr
 		v.statusMsg = ""
+		v.statusErr = false
 		if msgTimer != nil {
 			msgTimer.Stop()
 			msgTimerCh = nil
 		}
 		if v.showStatus {
 			v.drawStatus()
-		} else {
-			v.clearStatusRow()
+		} else if wasErr {
+			_ = v.redrawForStatusChange()
 		}
 	}
-	setStatusMsg := func(msg string) {
+	setStatusMsg := func(msg string, isErr bool) {
+		if !isErr && !v.showStatus {
+			return
+		}
+		wasVisible := v.statusVisible()
 		v.statusMsg = msg
+		v.statusErr = isErr
 		if msgTimer != nil {
 			msgTimer.Stop()
 		}
-		msgTimer = time.NewTimer(statusMsgTimeout)
+		timeout := statusMsgTimeout
+		if isErr {
+			timeout = statusErrTimeout
+		}
+		msgTimer = time.NewTimer(timeout)
 		msgTimerCh = msgTimer.C
-		v.drawStatus()
+		if !wasVisible && v.statusVisible() {
+			_ = v.redrawForStatusChange()
+		} else {
+			v.drawStatus()
+		}
 	}
 	if v.statusMsg != "" {
 		msgTimer = time.NewTimer(statusMsgTimeout)
@@ -462,17 +498,19 @@ func (v *Viewer) Run() error {
 	for {
 		select {
 		case <-petTicker.C:
-			if v.petEnabled && !v.showHelp {
-				v.petFrame = 1 - v.petFrame
+			if v.petEnabled && !v.showHelp && !v.showCmds {
+				v.stepPet()
 				v.drawPet()
 			}
 		case <-msgTimerCh:
 			msgTimerCh = nil
+			wasErr := v.statusErr
 			v.statusMsg = ""
+			v.statusErr = false
 			if v.showStatus {
 				v.drawStatus()
-			} else {
-				v.clearStatusRow()
+			} else if wasErr {
+				_ = v.redrawForStatusChange()
 			}
 		case err := <-errCh:
 			return err
@@ -487,6 +525,12 @@ func (v *Viewer) Run() error {
 			if v.showHelp {
 				v.recomputeFitZoom()
 				v.drawHelp()
+				if v.mode != fitCustom {
+					v.requestRender()
+				}
+			} else if v.showCmds {
+				v.recomputeFitZoom()
+				v.drawCmds()
 				if v.mode != fitCustom {
 					v.requestRender()
 				}
@@ -520,7 +564,7 @@ func (v *Viewer) Run() error {
 					}
 				}
 			}
-			if !v.showHelp {
+			if !v.showHelp && !v.showCmds {
 				if err := v.drawCurrent(); err != nil {
 					return err
 				}
